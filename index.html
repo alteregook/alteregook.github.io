@@ -286,15 +286,20 @@ const ars = (n) => "$" + Math.round(n || 0).toLocaleString("es-AR");
 const norm = (s) => (s || "").toString().normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const esc = (s) => (s ?? "").toString().replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const lindo = (s) => { const t = (s || "").toLowerCase(); return t.charAt(0).toUpperCase() + t.slice(1); };
-const CATS = { OTROS: "Otros" };
+const CATS = { OTROS: "Otros", LUXO: "Luxo" };
 const nomCat = (c) => CATS[c] || lindo(c);
 const TINTAS = ["--t1", "--t2", "--t3", "--t4", "--t5", "--t6"];
 const POR_PAGINA = 40;
 
 const CAT = window.CATALOGO;
 const prendas = CAT.productos;
+// Sección Luxo: las prendas del proveedor LUXO (en Gestión) van solo a su propia sección, no a su categoría.
+// Códigos base cargados con proveedor LUXO al 09/12; si el catálogo trae proveedor o marca, también se usa.
+const LUXO = new Set(["CAE0006", "CAE0007", "EAC0051", "EBE0004", "EBE0005", "EPA0012", "ERE0080", "ERE0081", "ERE0082", "ERE0083", "ERE0084", "ERE0085"]);
+prendas.forEach((p) => { if (LUXO.has(p.codigo) || /luxo/i.test((p.proveedor || "") + " " + (p.marca || ""))) p.categoria = "LUXO"; });
 const porVar = new Map(); prendas.forEach((p) => p.variantes.forEach((v) => porVar.set(v.codigo, { p, v })));
 const catsOrden = [...new Set(prendas.map((p) => p.categoria))].sort((a, b) => prendas.filter((p) => p.categoria === b).length - prendas.filter((p) => p.categoria === a).length);
+if (catsOrden.includes("LUXO")) catsOrden.unshift(...catsOrden.splice(catsOrden.indexOf("LUXO"), 1));
 const tinta = (c) => `var(${TINTAS[catsOrden.indexOf(c) % TINTAS.length]})`;
 
 let estado = { cat: "", q: "", orden: "", mostrar: POR_PAGINA };
