@@ -203,6 +203,23 @@ form.datos input, form.datos textarea { border: 1px solid var(--line); border-ra
   .seccion .in { padding-block: 40px; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .cinta .rueda { animation: none; } .agregar { transition: none; } }
+/* Flyer de Navidad (PAPANOEL) */
+#flyerNav { position: fixed; inset: 0; z-index: 90; background: rgb(0 0 0 / .62); display: grid; place-items: center; padding: 16px; animation: fnFade .25s ease; }
+@keyframes fnFade { from { opacity: 0; } to { opacity: 1; } }
+#flyerNav .fn-card { position: relative; width: min(400px, 100%); background: #111; color: #fff; text-align: center; padding: 38px 26px 28px; overflow: hidden; border: 1px solid #2a2a2a; }
+#flyerNav .fn-card::before { content: ""; position: absolute; inset: 10px; border: 1px solid rgb(200 16 46 / .55); pointer-events: none; }
+#flyerNav .fn-x { position: absolute; top: 12px; right: 14px; background: none; border: 0; color: #fff; font-size: 1.6rem; line-height: 1; cursor: pointer; padding: 4px 8px; z-index: 1; }
+#flyerNav .fn-chico { text-transform: uppercase; letter-spacing: .3em; font-size: .68rem; color: #cfcac4; margin: 0 0 10px; }
+#flyerNav .fn-tit { font-family: "Archivo", sans-serif; font-weight: 800; text-transform: uppercase; font-size: clamp(2rem, 9vw, 2.6rem); line-height: .95; margin: 0; letter-spacing: -.01em; }
+#flyerNav .fn-tit em { display: block; color: var(--rojo); font-family: var(--f-serif); font-style: italic; font-weight: 500; text-transform: none; font-size: .9em; letter-spacing: 0; margin-top: 4px; }
+#flyerNav .fn-pct { font-family: "Archivo", sans-serif; font-weight: 800; font-size: clamp(3.4rem, 17vw, 4.6rem); line-height: 1; margin: 18px 0 2px; }
+#flyerNav .fn-pct small { font-size: .38em; letter-spacing: .1em; margin-left: 4px; }
+#flyerNav .fn-txt { font-size: .86rem; color: #d9d4ce; margin: 0 0 18px; line-height: 1.45; }
+#flyerNav .fn-cod { display: inline-block; border: 1px dashed #fff; padding: 10px 22px; font-family: "Archivo", sans-serif; font-weight: 800; font-size: 1.35rem; letter-spacing: .22em; margin: 0 0 18px; }
+#flyerNav .fn-btns { display: grid; gap: 8px; }
+#flyerNav .fn-btns .btn { background: #fff; color: #111; border-color: #fff; }
+#flyerNav .fn-btns .btn.claro { background: transparent; color: #fff; }
+#flyerNav .fn-nota { font-size: .7rem; color: #9d9891; margin: 14px 0 0; }
 </style>
 
 <div class="cinta" aria-label="Avisos"><div class="rueda" id="rueda"></div></div>
@@ -607,6 +624,32 @@ $("buscar").addEventListener("input", (e) => { estado.q = e.target.value; estado
 $("orden").addEventListener("change", (e) => { estado.orden = e.target.value; render(); });
 
 iniciar();
+// Flyer de Navidad: aparece una vez por visita.
+document.addEventListener("DOMContentLoaded", function () {
+  const f = $("flyerNav"); if (!f) return;
+  let visto = false; try { visto = sessionStorage.getItem("flyerNav") === "1"; } catch (e) {}
+  const cerrar = () => { f.hidden = true; try { sessionStorage.setItem("flyerNav", "1"); } catch (e) {} };
+  if (!visto) setTimeout(() => { f.hidden = false; }, 700);
+  f.addEventListener("click", (e) => {
+    if (e.target === f || e.target.id === "fnCerrar") cerrar();
+    else if (e.target.id === "fnUsar") { cupon = "PAPANOEL"; cerrar(); const c = $("catalogo"); if (c) c.scrollIntoView({ behavior: "smooth" }); }
+    else if (e.target.id === "fnCopiar") {
+      const b = e.target, ok = () => { b.textContent = "¡Copiado!"; cupon = "PAPANOEL"; };
+      try { navigator.clipboard.writeText("PAPANOEL").then(ok, ok); } catch (err) { ok(); }
+    }
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !f.hidden) cerrar(); });
+});
 </script>
 
+<div id="flyerNav" hidden role="dialog" aria-modal="true" aria-labelledby="fnTit"><div class="fn-card">
+  <button type="button" class="fn-x" id="fnCerrar" aria-label="Cerrar">×</button>
+  <p class="fn-chico">Navidad 2026</p>
+  <h2 class="fn-tit" id="fnTit">Regalo de Navidad <em>de Alter Ego</em></h2>
+  <p class="fn-pct">35%<small>OFF</small></p>
+  <p class="fn-txt">sobre el precio en 6 cuotas,<br>pagando en efectivo o transferencia</p>
+  <div class="fn-cod">PAPANOEL</div>
+  <div class="fn-btns"><button type="button" class="btn" id="fnUsar">Usar mi regalo</button><button type="button" class="btn claro" id="fnCopiar">Copiar código</button></div>
+  <p class="fn-nota">Poné el código al finalizar tu compra.</p>
+</div></div>
 </body></html>
