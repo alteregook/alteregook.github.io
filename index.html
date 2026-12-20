@@ -624,12 +624,11 @@ $("buscar").addEventListener("input", (e) => { estado.q = e.target.value; estado
 $("orden").addEventListener("change", (e) => { estado.orden = e.target.value; render(); });
 
 iniciar();
-// Flyer de Navidad: aparece una vez por visita.
+// Flyer de Navidad: aparece cada vez que se abre la tienda.
 document.addEventListener("DOMContentLoaded", function () {
   const f = $("flyerNav"); if (!f) return;
-  let visto = false; try { visto = sessionStorage.getItem("flyerNav") === "1"; } catch (e) {}
-  const cerrar = () => { f.hidden = true; try { sessionStorage.setItem("flyerNav", "1"); } catch (e) {} };
-  if (!visto) setTimeout(() => { f.hidden = false; }, 700);
+  const cerrar = () => { f.hidden = true; };
+  setTimeout(() => { f.hidden = false; }, 500);
   f.addEventListener("click", (e) => {
     if (e.target === f || e.target.id === "fnCerrar") cerrar();
     else if (e.target.id === "fnUsar") { cupon = "PAPANOEL"; cerrar(); const c = $("catalogo"); if (c) c.scrollIntoView({ behavior: "smooth" }); }
