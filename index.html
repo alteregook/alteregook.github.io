@@ -180,6 +180,13 @@ form.datos input, form.datos textarea { border: 1px solid var(--line); border-ra
 .hoja .pie { padding: 16px 20px; border-top: 1px solid var(--line); display: grid; gap: 8px; }
 .hoja .pie .btn { width: 100%; text-align: center; }
 .err { color: #a3261c; font-size: .84rem; margin: 0; }
+.cupon { display: flex; gap: 8px; }
+.cupon input { flex: 1; min-width: 0; text-transform: uppercase !important; letter-spacing: .08em !important; }
+.cupon .btn { padding: 11px 18px; }
+.cupon-msg { font-size: .82rem; margin: -4px 0 0; color: var(--muted); }
+.cupon-msg.ok { color: var(--ok); }
+.cupon-msg.mal { color: #a3261c; }
+.opciones label s { color: var(--muted); margin-right: 6px; font-size: .82rem; }
 .resumen { white-space: pre-wrap; font-size: .84rem; background: var(--soft); border: 1px solid var(--line); padding: 12px; user-select: all; }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); padding: 11px 20px; font-size: .78rem; letter-spacing: .1em; text-transform: uppercase; z-index: 30; max-width: calc(100% - 32px); }
 
@@ -402,6 +409,38 @@ function sumar(codPrenda) {
 const filas = () => bolsa.map((i) => ({ ...i, ...porVar.get(i.codigo) })).filter((i) => i.p);
 const suma = (k) => filas().reduce((s, i) => s + i.v[k] * i.cant, 0);
 
+// Códigos de descuento. PAPANOEL: 35% off sobre el precio en 6 cuotas, solo pagando en efectivo o transferencia. Reemplaza el precio de efectivo (no se suma) y se redondea a $100 por prenda.
+const CUPONES = { PAPANOEL: { pct: 35, pagos: ["transferencia", "efectivo"] } };
+let cupon = "";
+const precioCupon = (v) => Math.round(v.cuotas6 * (1 - CUPONES[cupon].pct / 100) / 100) * 100;
+const sumaCupon = () => filas().reduce((s, i) => s + precioCupon(i.v) * i.cant, 0);
+const pagoElegido = () => { const r = document.querySelector('input[name="pago"]:checked'); return r ? r.value : ""; };
+const cuponVale = (pago) => !!cupon && CUPONES[cupon].pagos.includes(pago);
+const totalPedido = () => (cuponVale(pagoElegido()) ? sumaCupon() : suma(pagoK()));
+function pintarPagos() {
+  document.querySelectorAll('input[name="pago"]').forEach((r) => {
+    const sp = r.parentElement.querySelector("span"); if (!sp) return;
+    sp.innerHTML = cuponVale(r.value) ? `<s>${ars(suma(r.dataset.k))}</s> ${ars(sumaCupon())}` : ars(suma(r.dataset.k));
+  });
+  const msg = $("dCuponMsg"); if (!msg) return;
+  if (!cupon) { msg.hidden = true; return; }
+  const vale = cuponVale(pagoElegido());
+  msg.className = "cupon-msg" + (vale ? " ok" : "");
+  msg.textContent = vale ? `Código ${cupon} aplicado: ${CUPONES[cupon].pct}% off sobre el precio en 6 cuotas.` : `El código ${cupon} vale solo pagando en efectivo o transferencia.`;
+  msg.hidden = false;
+}
+function aplicarCupon() {
+  const inp = $("dCupon"); if (!inp) return;
+  const c = inp.value.trim().toUpperCase();
+  if (c && !CUPONES[c]) {
+    cupon = ""; envioDatos();
+    const msg = $("dCuponMsg"); msg.textContent = "Ese código no es válido."; msg.className = "cupon-msg mal"; msg.hidden = false;
+    return;
+  }
+  cupon = c; envioDatos();
+}
+document.addEventListener("keydown", (e) => { if (e.target.id === "dCupon" && e.key === "Enter") { e.preventDefault(); aplicarCupon(); } });
+
 function envioHtml(total) {
   if (total >= TIENDA.envioGratis) return `<div class="envio gratis">Tenés envío gratis</div>`;
   return `<div class="envio"><span>Te faltan <b>${ars(TIENDA.envioGratis - total)}</b> para el envío gratis</span><div class="bar"><i style="width:${Math.min(100, total / TIENDA.envioGratis * 100)}%"></i></div></div>`;
@@ -440,6 +479,9 @@ function dibujar() {
       <label id="dDirWrap" hidden>Dirección y localidad<input id="dDir" autocomplete="street-address"></label>
       <p class="grupo">Forma de pago</p>
       <div class="opciones">${pagos.map(([v, t, k], n) => `<label><input type="radio" name="pago" value="${v}" data-k="${k}" ${n ? "" : "checked"}> ${t}<span>${ars(suma(k))}</span></label>`).join("")}</div>
+      <p class="grupo">Código de descuento</p>
+      <div class="cupon"><input id="dCupon" placeholder="Ingresá tu código" autocomplete="off" autocapitalize="characters" value="${esc(cupon)}"><button type="button" class="btn claro" id="aplicarCupon">Aplicar</button></div>
+      <p class="cupon-msg" id="dCuponMsg" hidden></p>
       <div id="dEnvio"></div>
       <label>Nota (opcional)<textarea id="dNota" rows="2" placeholder="Si es para regalo, horario para retirar…"></textarea></label>
       <p class="err" id="dErr" hidden></p>
@@ -457,7 +499,8 @@ function pagoK() { const r = document.querySelector('input[name="pago"]:checked'
 function envioDatos() {
   const box = $("dEnvio"); if (!box) return;
   const envio = document.querySelector('input[name="entrega"]:checked').value === "envio";
-  const t = suma(pagoK());
+  pintarPagos();
+  const t = totalPedido();
   box.innerHTML = envio ? (t >= TIENDA.envioGratis ? `<div class="envio gratis">Envío gratis</div>` : `<div class="envio"><span>El envío se cotiza por WhatsApp según tu dirección. Te faltan <b>${ars(TIENDA.envioGratis - t)}</b> para que sea gratis.</span></div>`) : "";
 }
 
@@ -466,11 +509,12 @@ function armarTexto() {
   if (!nombre || tel.replace(/\D/g, "").length < 8) { err.textContent = "Completá tu nombre y un WhatsApp para poder confirmarte el pedido."; err.hidden = false; return null; }
   const envio = document.querySelector('input[name="entrega"]:checked').value === "envio", dir = $("dDir").value.trim();
   if (envio && !dir) { err.textContent = "Para el envío necesitamos la dirección y la localidad."; err.hidden = false; return null; }
-  const r = document.querySelector('input[name="pago"]:checked'), k = r.dataset.k, total = suma(k);
-  const lineas = filas().map((i) => `• ${i.cant} × ${lindo(i.p.nombre)}${i.v.talle ? " (" + i.v.talle + ")" : i.talle ? " · talle " + i.talle : ""} [${i.v.codigo}] ${ars(i.v[k] * i.cant)}`);
+  const r = document.querySelector('input[name="pago"]:checked'), k = r.dataset.k, conC = cuponVale(r.value), total = conC ? sumaCupon() : suma(k);
+  const lineas = filas().map((i) => `• ${i.cant} × ${lindo(i.p.nombre)}${i.v.talle ? " (" + i.v.talle + ")" : i.talle ? " · talle " + i.talle : ""} [${i.v.codigo}] ${ars((conC ? precioCupon(i.v) : i.v[k]) * i.cant)}`);
   return [
     "Hola! Quiero hacer este pedido en Alter Ego:", ...lineas,
-    `Total (${r.parentElement.textContent.replace(/\$[\d.]+/, "").trim().toLowerCase()}): ${ars(total)}`,
+    `Total (${r.parentElement.textContent.replace(/\$[\d.]+/g, "").trim().toLowerCase()}): ${ars(total)}`,
+    conC ? `Código ${cupon}: ${CUPONES[cupon].pct}% off sobre el precio en 6 cuotas` : null,
     `Nombre: ${nombre}`, `WhatsApp: ${tel}`,
     envio ? `Envío a: ${dir}${total >= TIENDA.envioGratis ? " (envío gratis)" : ""}` : "Retiro en el local",
     $("dNota").value.trim() ? `Nota: ${$("dNota").value.trim()}` : null,
@@ -547,6 +591,7 @@ document.addEventListener("click", (e) => {
     try { navigator.clipboard.writeText(txt).then(() => toast("Mensaje copiado"), sel); } catch (er) { sel(); }
   }
   else if (t.id === "verMas") { estado.mostrar += POR_PAGINA; render(); }
+  else if (t.id === "aplicarCupon") aplicarCupon();
 });
 document.addEventListener("input", (e) => {
   if (e.target.dataset.talle) { const it = bolsa.find((i) => i.codigo === e.target.dataset.talle); if (it) { it.talle = e.target.value.trim(); guardar(); } }
