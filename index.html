@@ -294,6 +294,22 @@ form.datos input, form.datos textarea { border: 1px solid var(--line); border-ra
   <div class="pie" id="pie"></div>
 </div></div>
 <div class="toast" id="toast" hidden></div>
+<div id="datosPop" hidden><div class="hoja" role="dialog" aria-modal="true" aria-labelledby="datosTit">
+  <header><h2 id="datosTit">Antes de sumar al carrito</h2><button class="cerrar" id="datosCerrar" type="button" aria-label="Cerrar">×</button></header>
+  <form class="datos" id="datosForm" novalidate>
+    <p style="margin:0;font-size:.88rem;color:var(--muted)">Dejanos tu nombre y tu WhatsApp para guardarte el carrito y confirmarte talle y stock. Te lo pedimos una sola vez.</p>
+    <label>Nombre y apellido<input id="pNombre" autocomplete="name" required></label>
+    <label>WhatsApp<input id="pTel" inputmode="tel" autocomplete="tel" placeholder="Ej: 383 4123456" required></label>
+    <p class="err" id="pErr" hidden></p>
+    <button class="btn" type="submit">Continuar y agregar</button>
+  </form>
+</div></div>
+<style>
+#datosPop { position: fixed; inset: 0; z-index: 25; background: rgb(17 17 17 / .45); display: grid; place-items: center; padding: 16px; }
+#datosPop .hoja { width: min(400px, 100%); background: var(--bg); }
+#datosPop form { padding: 18px 20px 20px; }
+#datosPop .btn { width: 100%; }
+</style>
 <div id="visor" hidden role="dialog" aria-modal="true" aria-labelledby="visorTitulo">
   <header><span id="visorTitulo"></span><button class="cerrar" id="cerrarVisor" aria-label="Cerrar">×</button></header>
   <div class="marco" id="visorMarco"><img id="visorImg" alt=""><button class="flecha ant" id="visorAnt" aria-label="Foto anterior">‹</button><button class="flecha sig" id="visorSig" aria-label="Foto siguiente">›</button></div>
@@ -337,6 +353,15 @@ function guardar() { try { localStorage.setItem("ae-bolsa", JSON.stringify(bolsa
 // Estados: armando (sin datos), datos (puso nombre y WhatsApp), enviado (abrió WhatsApp o copió el mensaje), vacio.
 const CARRITOS_URL = "https://script.google.com/macros/s/AKfycbzzWEp2shLDgtyWl-6MBPH7PEFz6K8rNKT820WuzagSJIpElNOzDgURJbMIeojqCcTW6Q/exec";
 const carritoDatos = { nombre: "", tel: "", pago: "" };
+// Nombre y WhatsApp obligatorios antes de sumar al carrito: se piden una sola vez y quedan guardados en ese celu o compu.
+try { const g = JSON.parse(localStorage.getItem("ae-datos") || "{}"); if (g && g.nombre && g.tel) { carritoDatos.nombre = String(g.nombre).slice(0, 80); carritoDatos.tel = String(g.tel).slice(0, 30); } } catch (e) {}
+const datosOk = () => carritoDatos.nombre.trim().length >= 2 && carritoDatos.tel.replace(/\D/g, "").length >= 8;
+let pendiente = null;
+function pedirDatos(cod) {
+  if (datosOk()) return sumar(cod);
+  pendiente = cod; $("pNombre").value = carritoDatos.nombre; $("pTel").value = carritoDatos.tel; $("pErr").hidden = true;
+  $("datosPop").hidden = false; $("pNombre").focus();
+}
 let carritoId = null, carritoEnviado = false;
 try { carritoId = localStorage.getItem("ae-cid"); carritoEnviado = localStorage.getItem("ae-cid-env") === "1"; } catch (e) {}
 function itemsCarrito() {
@@ -486,8 +511,8 @@ function dibujar() {
   } else if (paso === "datos") {
     const pagos = [["transferencia", "Transferencia", "contado"], ["efectivo", "Efectivo al retirar", "contado"], ["cuotas3", "Tarjeta en 3 cuotas", "cuotas3"], ["cuotas6", "Tarjeta en 6 cuotas", "cuotas6"]];
     $("cuerpo").innerHTML = `<form class="datos" id="datos" novalidate>
-      <label>Nombre y apellido<input id="dNombre" autocomplete="name"></label>
-      <label>WhatsApp<input id="dTel" inputmode="tel" autocomplete="tel" placeholder="Ej: 383 4123456"></label>
+      <label>Nombre y apellido<input id="dNombre" autocomplete="name" value="${esc(carritoDatos.nombre)}"></label>
+      <label>WhatsApp<input id="dTel" inputmode="tel" autocomplete="tel" placeholder="Ej: 383 4123456" value="${esc(carritoDatos.tel)}"></label>
       <p class="grupo">Entrega</p>
       <div class="opciones">
         <label><input type="radio" name="entrega" value="retiro" checked> Retiro en el local</label>
@@ -586,7 +611,7 @@ document.addEventListener("click", (e) => {
   const ver = e.target.closest("img[data-ver]"); if (ver) return abrirVisor(ver.dataset.ver);
   const t = e.target.closest("button, a");
   if (!t) { if (e.target.id === "panel") $("panel").hidden = true; if (e.target.id === "menuCel") $("menuCel").hidden = true; return; }
-  if (t.dataset.add) sumar(t.dataset.add);
+  if (t.dataset.add) pedirDatos(t.dataset.add);
   else if (t.dataset.var) { const [p, v] = t.dataset.var.split("|"); elegida.set(p, v); render(); }
   else if (t.dataset.cat !== undefined) { estado.cat = t.dataset.cat; estado.mostrar = POR_PAGINA; render(); $("menuCel").hidden = true; $("catalogo").scrollIntoView(); }
   else if (t.dataset.mas || t.dataset.menos || t.dataset.quitar) {
@@ -622,6 +647,17 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") { $("panel").hidden = true; $("menuCel").hidden = true; } });
 $("buscar").addEventListener("input", (e) => { estado.q = e.target.value; estado.mostrar = POR_PAGINA; render(); });
 $("orden").addEventListener("change", (e) => { estado.orden = e.target.value; render(); });
+$("datosForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const n = $("pNombre").value.trim().slice(0, 80), tl = $("pTel").value.trim().slice(0, 30);
+  if (n.length < 2 || tl.replace(/\D/g, "").length < 8) { $("pErr").textContent = "Poné tu nombre y un WhatsApp válido, con característica (ej. 383 4123456)."; $("pErr").hidden = false; return; }
+  carritoDatos.nombre = n; carritoDatos.tel = tl;
+  try { localStorage.setItem("ae-datos", JSON.stringify({ nombre: n, tel: tl })); } catch (er) {}
+  $("datosPop").hidden = true;
+  anotarCarrito();   // tienda real: el carrito queda anotado en la planilla con nombre y WhatsApp
+  if (pendiente) { const c = pendiente; pendiente = null; sumar(c); }
+});
+$("datosCerrar").addEventListener("click", () => { $("datosPop").hidden = true; pendiente = null; });
 
 iniciar();
 // Flyer de Navidad: aparece cada vez que se abre la tienda.
