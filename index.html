@@ -335,7 +335,7 @@ const CAT = window.CATALOGO;
 const prendas = CAT.productos;
 // Sección Luxo: las prendas del proveedor LUXO (en Gestión) van solo a su propia sección, no a su categoría.
 // Códigos base cargados con proveedor LUXO al 09/12; si el catálogo trae proveedor o marca, también se usa.
-const LUXO = new Set(["CAE0006", "CAE0007", "CAE0010", "CAE0011", "EAC0051", "EBE0004", "EBE0005", "EBE0014", "EBE0015", "EBE0016", "EPA0012", "ERE0080", "ERE0081", "ERE0082", "ERE0083", "ERE0084", "ERE0085", "ERE0112", "ERE0113", "ERE0114", "ERE0115", "ERE0116", "ERE0117", "ERE0118", "ERE0119", "ERE0120", "ERE0121", "ERE0122"]);
+const LUXO = new Set(["CAE0006", "CAE0007", "CAE0010", "CAE0011", "EAC0051", "EAC0060", "EBE0004", "EBE0005", "EBE0014", "EBE0015", "EBE0016", "EPA0012", "ERE0080", "ERE0081", "ERE0082", "ERE0083", "ERE0084", "ERE0085", "ERE0112", "ERE0113", "ERE0114", "ERE0115", "ERE0116", "ERE0117", "ERE0118", "ERE0119", "ERE0120", "ERE0121", "ERE0122"]);
 prendas.forEach((p) => { if (LUXO.has(p.codigo) || /luxo/i.test((p.proveedor || "") + " " + (p.marca || ""))) p.categoria = "LUXO"; });
 const porVar = new Map(); prendas.forEach((p) => p.variantes.forEach((v) => porVar.set(v.codigo, { p, v })));
 const catsOrden = [...new Set(prendas.map((p) => p.categoria))].sort((a, b) => prendas.filter((p) => p.categoria === b).length - prendas.filter((p) => p.categoria === a).length);
